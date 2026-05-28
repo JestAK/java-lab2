@@ -15,27 +15,23 @@ public class T2 extends Thread {
         Data.multiplyVectorPart(monitor.B, monitor.Z, Data.H*1, Data.H*2, monitor.BZ);
 
         monitor.signalStage();
-        monitor.waitStage();
 
         Data.addVectorPart(monitor.dB, monitor.ZMM, Data.H*1, Data.H*2, monitor.dBZMM);
         Data.multiplyVectorPart(monitor.BZ, monitor.Z, Data.H*1, Data.H*2, monitor.A);
 
         monitor.signalStage();
-        monitor.waitStage();
 
         Data.multiplyVectorMatrixPart(monitor.dBZMM, monitor.MXMT, Data.H*1, Data.H*2, monitor.dBZMMMXMT);
 
         monitor.signalStage();
-        monitor.waitStage();
 
         monitor.signalStage();
-        monitor.waitStage();
 
         Data.multiplyScalarVectorPart(monitor.p, monitor.dBZMMMXMT, Data.H*1, Data.H*2, monitor.pdBZMMMXMT);
         Data.addVectorPart(monitor.A, monitor.pdBZMMMXMT, Data.H*1, Data.H*2, monitor.A);
 
-        monitor.signalStage();
+        monitor.signalFinal();
 
-        System.out.println("T2 Result");
+        System.out.println("T2 Finish");
     }
 }

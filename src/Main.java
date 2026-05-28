@@ -1,3 +1,10 @@
+// Програмне забезпечення високопродуктивних комп'ютерних систем
+// Лабораторна робота ЛР2.2. Мова Java. Семафори, критичні секції, атомік-змінні, бар’єрі
+// A = p * (sort(d * B + Z * MM) * (MX * MT)) + (B * Z) * Z
+// Каліберда Антон Дмитрович ІМ-32
+// 27.05.2026
+
+
 public class Main {
     public static void main(String[] args) {
         Data monitor = new Data();
@@ -12,6 +19,8 @@ public class Main {
         t3.setPriority(6);
         t4.setPriority(4);
 
+        long startTime = System.currentTimeMillis();
+
         t1.start();
         t2.start();
         t3.start();
@@ -25,5 +34,8 @@ public class Main {
         } catch (InterruptedException e) {
             System.out.println(e.getMessage());
         }
+
+        long endTime = System.currentTimeMillis();
+        System.out.println("Duration: " + (endTime - startTime) + " ms");
     }
 }

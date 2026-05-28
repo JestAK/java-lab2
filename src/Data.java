@@ -1,5 +1,8 @@
 import java.util.Arrays;
 import java.util.Scanner;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Semaphore;
 
 public class Data {
     public static final int N = 1000;
@@ -7,10 +10,10 @@ public class Data {
 
     private static final Scanner scanner = new Scanner(System.in);
 
-    private int inputCounter = 0;
-    private int barrierCounter = 0;
-    private int exitedThreads = 0;
-    private int generation = 0;
+    private final Semaphore scannerLock = new Semaphore(1);
+    private final CountDownLatch inputReady = new CountDownLatch(3);
+    private final CyclicBarrier stageBarrier = new CyclicBarrier(4);
+    private final CountDownLatch finishLatch = new CountDownLatch(3);
 
     public double[][] MM;
     public double[] B;
@@ -48,27 +51,42 @@ public class Data {
         return m;
     }
 
-    public synchronized double[] readVector(String prompt) {
-        System.out.println(prompt);
-        return parseStringForArray(scanner.nextLine());
-    }
-
-    public synchronized double[][] readMatrix(String prompt) {
-        System.out.println(prompt);
-        String input;
-        double[][] matrix = new double[N][N];
-
-        for (int i = 0; i < N; i++) {
-            input = scanner.nextLine();
-            matrix[i] = parseStringForArray(input);
+    public double[] readVector(String prompt) {
+        scannerLock.acquireUninterruptibly();
+        try {
+            System.out.println(prompt);
+            return parseStringForArray(scanner.nextLine());
+        } finally {
+            scannerLock.release();
         }
-
-        return matrix;
     }
 
-    public synchronized double readScalar(String prompt) {
-        System.out.println(prompt);
-        return Double.parseDouble(scanner.nextLine());
+    public double[][] readMatrix(String prompt) {
+        scannerLock.acquireUninterruptibly();
+        try {
+            System.out.println(prompt);
+            String input;
+            double[][] matrix = new double[N][N];
+
+            for (int i = 0; i < N; i++) {
+                input = scanner.nextLine();
+                matrix[i] = parseStringForArray(input);
+            }
+
+            return matrix;
+        } finally {
+            scannerLock.release();
+        }
+    }
+
+    public double readScalar(String prompt) {
+        scannerLock.acquireUninterruptibly();
+        try {
+            System.out.println(prompt);
+            return Double.parseDouble(scanner.nextLine());
+        } finally {
+            scannerLock.release();
+        }
     }
 
     public double[] getVector(String prompt) {
@@ -89,7 +107,7 @@ public class Data {
 
     public double getScalar(String prompt) {
         if (N <= 4) return readScalar(prompt);
-        else return (int) (Math.random() * 5) + 1;
+        else return (int) (Math.random() * 5);
     }
 
     public static double[] parseStringForArray(String line) {
@@ -146,62 +164,35 @@ public class Data {
         Arrays.sort(vector);
     }
 
-    public synchronized void signalInput() {
-        inputCounter++;
-        if (inputCounter == 3) {
-            notifyAll();
+    public void signalInput() {
+        inputReady.countDown();
+    }
+
+    public void waitInput() {
+        try {
+            inputReady.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
-    public synchronized void waitInput() {
-        while (inputCounter < 3) {
-            try { wait(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    public void signalStage() {
+        try {
+            stageBarrier.await();
+        } catch (Exception e) {
+            Thread.currentThread().interrupt();
         }
     }
 
-    public synchronized void signalStage() {
-        barrierCounter++;
-        if (barrierCounter == 4) {
-            exitedThreads = 0;
-            notifyAll();
-        }
+    public void signalFinal() {
+        finishLatch.countDown();
     }
 
-    public synchronized void waitFinal() {
-        while (barrierCounter < 4) {
-            try {
-                wait();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
-    }
-
-    public synchronized void waitStage() {
-        int currentGeneration = generation;
-
-        while (barrierCounter < 4) {
-            try {
-                wait();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
-
-        exitedThreads++;
-
-        if (exitedThreads == 4) {
-            barrierCounter = 0;
-            generation++;
-            notifyAll();
-        } else {
-            while (currentGeneration == generation) {
-                try {
-                    wait();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            }
+    public void waitFinal() {
+        try {
+            finishLatch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 }
