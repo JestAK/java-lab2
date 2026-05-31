@@ -7,36 +7,53 @@ public class T4 extends Thread {
 
         System.out.println("T4 is running");
 
+        //Введення або генерація даних
         monitor.Z = monitor.getVector("Enter Z:");
         monitor.MT = monitor.getMatrix("Enter MT:");
         monitor.d = monitor.getScalar("Enter d:");
 
+        //Подія 1: Очікування введення даних
         monitor.signalInput();
         monitor.waitInput();
 
-        Data.multiplyScalarVectorPart(monitor.d, monitor.B, Data.H*3, Data.N, monitor.dB);
-        Data.multiplyVectorMatrixPart(monitor.Z, monitor.MM, Data.H*3, Data.N, monitor.ZMM);
-        Data.multiplyMatrixPart(monitor.MX, monitor.MT, Data.H*3, Data.N, monitor.MXMT);
-        Data.multiplyVectorPart(monitor.B, monitor.Z, Data.H*3, Data.N, monitor.BZ);
+        // КД1: захищене копіювання скаляра d у локальну змінну потоку
+        double dLocal = monitor.copyD();
+        // КД2: захищене копіювання скаляра p у локальну змінну потоку
+        double pLocal = monitor.copyP();
 
+        //Рахування локальних Yн, MQн та накопичення скаляра c
+        Data.multiplyScalarVectorPart(dLocal, monitor.B, Data.H*3, Data.N, monitor.J);
+        Data.multiplyVectorMatrixPart(monitor.Z, monitor.MM, Data.H*3, Data.N, monitor.R);
+        Data.multiplyMatrixPart(monitor.MX, monitor.MT, Data.H*3, Data.N, monitor.MQ);
+        //КД3: Доступ до спільного скаляра c, накопичення (редукція) частковими сумами
+        monitor.accumulateC(Data.multiplyVectorPart(monitor.B, monitor.Z, Data.H*3, Data.N));
+        Data.addVectorPart(monitor.J, monitor.R, Data.H*3, Data.N, monitor.Y);
+        Data.sortPart(monitor.Y, Data.H*3, Data.N);
+
+        //Подія 2: Очікування завершення обчислення Yн та сортування, MQн та накопичення скаляра c
         monitor.signalStage();
 
-        Data.addVectorPart(monitor.dB, monitor.ZMM, Data.H*3, Data.N, monitor.dBZMM);
-        Data.multiplyVectorPart(monitor.BZ, monitor.Z, Data.H*3, Data.N, monitor.A);
+        // КД4: захищене копіювання акумульованого скаляра c у локальну змінну
+        double cLocal = monitor.copyC();
 
+        //Додавання до вектора Aн першого векторного доданка та перше злиття сортування
+        Data.multiplyScalarVectorPart(cLocal, monitor.Z, Data.H*3, Data.N, monitor.A);
+
+        //Подія 3: Завершення першого рівня злиття
         monitor.signalStage();
 
-        Data.multiplyVectorMatrixPart(monitor.dBZMM, monitor.MXMT, Data.H*3, Data.N, monitor.dBZMMMXMT);
-
+        //Подія 4: Завершення фінального злиття (весь вектор Y відсортовано)
         monitor.signalStage();
 
-        monitor.signalStage();
+        //Рахування Aн
+        Data.multiplyVectorMatrixPart(monitor.Y, monitor.MQ, Data.H*3, Data.N, monitor.L);
+        Data.multiplyScalarVectorPart(pLocal, monitor.L, Data.H*3, Data.N, monitor.F);
+        Data.addVectorPart(monitor.A, monitor.F, Data.H*3, Data.N, monitor.A);
 
-        Data.multiplyScalarVectorPart(monitor.p, monitor.dBZMMMXMT, Data.H*3, Data.N, monitor.pdBZMMMXMT);
-        Data.addVectorPart(monitor.A, monitor.pdBZMMMXMT, Data.H*3, Data.N, monitor.A);
-
+        //Подія 5: Завершення обчислення власної частини результату Aн
         monitor.waitFinal();
 
+        //Виведення вхідних даних та результатів
         System.out.println("Value of MM = ");
         for (double[] row : monitor.MM) {
             System.out.println(java.util.Arrays.toString(row));
